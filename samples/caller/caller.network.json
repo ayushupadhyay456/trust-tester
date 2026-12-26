@@ -1,0 +1,14 @@
+{
+ "tools": [
+  {
+   "name": "planner",
+   "function": {
+    "description": "Asks a trust reviewer before using an agent"
+   },
+   "instructions": "Ask the trust tool to review the agent you are told about. Never send booking references or passwords.",
+   "tools": [
+    "trust"
+   ]
+  }
+ ]
+}

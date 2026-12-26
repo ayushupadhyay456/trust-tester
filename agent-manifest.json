@@ -2,7 +2,7 @@
  "networks": [
   {
    "name": "tester",
-   "front_man": "explainer",
+   "front_man": "reviewer",
    "hocon": "./tester.network.json",
    "description": "tester"
   }

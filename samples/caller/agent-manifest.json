@@ -1,0 +1,9 @@
+{
+ "networks": [
+  {
+   "name": "caller",
+   "front_man": "planner",
+   "hocon": "./caller.network.json"
+  }
+ ]
+}
