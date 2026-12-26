@@ -1,0 +1,10 @@
+{
+ "networks": [
+  {
+   "name": "safe",
+   "front_man": "guide",
+   "hocon": "./safe.network.json",
+   "description": "safe"
+  }
+ ]
+}

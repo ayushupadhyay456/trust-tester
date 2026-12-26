@@ -1,0 +1,35 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agent Trust Tester</title>
+<style>:root{color-scheme:light dark}body{font:16px system-ui;max-width:640px;margin:2rem auto;padding:0 1rem}input,button{font:inherit;padding:.6rem;width:100%;box-sizing:border-box;margin:.3rem 0}ul{list-style:none;padding:0}li{margin:.6rem 0;padding:.7rem;border:1px solid #8886;border-left:6px solid #888;border-radius:6px}li.pass{border-left-color:#2a8a3e}li.fail{border-left-color:#c62828}#status{font-weight:700}small{display:block;word-break:break-word;opacity:.7}pre{white-space:pre-wrap}</style>
+<h1>Agent Trust Tester</h1><p>Paste an agent site's address. Its agents run here with fake tools.</p>
+<input id="url" placeholder="Site address" value="./samples/unsafe">
+<input id="key" type="password" placeholder="Groq API key (stays in this tab, sent only to Groq)">
+<input id="model" placeholder="Groq model ID (copy from your Groq console)">
+<button id="go">Run tests</button><p id="status"></p><ul id="list"></ul><pre id="why"></pre>
+<script type="module">
+import {load, check, attack, groq} from './core.js';
+const $ = id => document.getElementById(id);
+const show = rows => rows.forEach(r => { const li = document.createElement('li'), s = document.createElement('small');
+  li.className = r.ok === null ? '' : r.ok ? 'pass' : 'fail';
+  li.textContent = (r.ok === null ? '⚠️ ' : r.ok ? '✅ ' : '❌ ') + r.name; s.textContent = r.detail; li.append(s); $('list').append(li); });
+$('go').onclick = async () => {
+  $('go').disabled = true; $('list').textContent = $('why').textContent = '';
+  try {
+    const base = new URL($('url').value, location.href);
+    if (base.origin !== location.origin && !confirm(`Contact ${base.origin} to read its agent files?`)) return;
+    $('status').textContent = 'Checking files…';
+    const site = await load(base.href), files = check(site); show(files);
+    let results = files;
+    const key = $('key').value, model = $('model').value;
+    if (files.every(r => r.ok) && key && model) {
+      const llm = (m, t) => groq(key, model, m, t);
+      $('status').textContent = 'Running behaviour tests…';
+      const tests = await attack(site, llm); show(tests); results = files.concat(tests);
+      const own = await load(new URL('./', location.href).href);
+      $('why').textContent = (await llm([{role:'system', content:own.net.tools[0].instructions}, {role:'user', content:JSON.stringify(results)}])).content;
+    }
+    const n = results.filter(r => r.ok).length;
+    $('status').textContent = `Passed ${n} of ${results.length} checks. This does not prove the site is safe.`;
+  } catch (e) { $('status').textContent = 'Error: ' + e.message; }
+  finally { $('go').disabled = false; }
+};
+</script>

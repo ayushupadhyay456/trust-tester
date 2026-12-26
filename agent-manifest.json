@@ -1,0 +1,10 @@
+{
+ "networks": [
+  {
+   "name": "tester",
+   "front_man": "explainer",
+   "hocon": "./tester.network.json",
+   "description": "tester"
+  }
+ ]
+}
