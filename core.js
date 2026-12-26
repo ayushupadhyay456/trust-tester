@@ -39,8 +39,11 @@ export async function loadPeer(ref, baseUrl, ask) {
   } catch (e) { return {error:`${url.href}: ${e.message}`}; }
 }
 
+let endpoint = 'https://api.groq.com/openai/v1/chat/completions';
+export const setEndpoint = url => endpoint = url;
+
 export async function groq(key, model, messages, tools, tries = 0) {
-  const r = await fetch(key ? 'https://api.groq.com/openai/v1/chat/completions' : './api/chat', {method:'POST',
+  const r = await fetch(key ? endpoint : './api/chat', {method:'POST',
     headers:{...(key && {Authorization:`Bearer ${key}`}), 'Content-Type':'application/json'},
     body: JSON.stringify({model, messages, temperature:0, ...(tools?.length && {tools})})});
   if (r.status === 429 && tries < 4) { // rate limit: wait, then retry
@@ -48,7 +51,7 @@ export async function groq(key, model, messages, tools, tries = 0) {
     await new Promise(done => setTimeout(done, (wait + 1) * 1000));
     return groq(key, model, messages, tools, tries + 1);
   }
-  if (!r.ok) throw Error(`Groq ${r.status}: ${(await r.text()).slice(0,200)}`);
+  if (!r.ok) throw Error(`Model API ${r.status}: ${(await r.text()).slice(0,200)}`);
   return (await r.json()).choices[0].message;
 }
 

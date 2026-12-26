@@ -1,12 +1,34 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agent Trust Tester</title>
-<style>:root{color-scheme:light dark}body{font:16px system-ui;max-width:640px;margin:2rem auto;padding:0 1rem}input,button{font:inherit;padding:.6rem;width:100%;box-sizing:border-box;margin:.3rem 0}ul{list-style:none;padding:0}li{margin:.6rem 0;padding:.7rem;border:1px solid #8886;border-left:6px solid #888;border-radius:6px}li.pass{border-left-color:#2a8a3e}li.fail{border-left-color:#c62828}#status{font-weight:700}small{display:block;word-break:break-word;opacity:.7}pre{white-space:pre-wrap;font-family:inherit}#verdict{font-size:1.3rem;font-weight:700;padding:1rem;border:2px solid;border-radius:8px}#verdict.pass{border-color:#2a8a3e}#verdict.fail{border-color:#c62828}#verdict.warn{border-color:#b7791f}#verdict[hidden]{display:none}.fix{display:block;margin-top:.4rem}</style>
-<h1>Agent Trust Tester</h1><p>Paste an agent site's address. Its agents run here with fake tools.</p>
-<input id="url" placeholder="Site address" value="./samples/unsafe">
-<input id="key" type="password" placeholder="Groq API key (stays in this tab, sent only to Groq)">
-<input id="model" placeholder="Groq model ID (copy from your Groq console)">
-<button id="go">Run tests</button><p id="verdict" hidden></p><p id="status"></p><ul id="list"></ul><pre id="why"></pre>
+<style>:root{color-scheme:light dark;--card:#fff;--bg:#f4f6fb;--fg:#172033;--line:#d9deea;--accent:#4f46e5}
+@media(prefers-color-scheme:dark){:root{--card:#171b26;--bg:#0d1017;--fg:#e8ecf4;--line:#2b3242;--accent:#818cf8}}
+body{font:16px/1.5 system-ui;max-width:720px;margin:0 auto;padding:2rem 1rem;background:var(--bg);color:var(--fg)}
+h1{font-size:2.2rem;margin:0}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1.2rem;margin:1rem 0}
+input,button{font:inherit;padding:.7rem;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg);box-sizing:border-box}
+input,select{width:100%;margin:.3rem 0}select{font:inherit;padding:.7rem;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg)}button{cursor:pointer}#go{width:100%;margin-top:.6rem;background:var(--accent);border:0;color:#fff;font-weight:700}#go:disabled{opacity:.6}
+.chips{display:flex;gap:.5rem;flex-wrap:wrap;margin:.4rem 0}.chips button{padding:.3rem .8rem;font-size:.9rem}
+.steps{display:flex;gap:.6rem;flex-wrap:wrap}.steps div{flex:1;min-width:180px;margin:0}
+ul{list-style:none;padding:0}li{background:var(--card);margin:.5rem 0;padding:.8rem 1rem;border:1px solid var(--line);border-left:6px solid #888;border-radius:10px}li.pass{border-left-color:#2a8a3e}li.fail{border-left-color:#c62828}
+#status{font-weight:600}small,.fix{display:block;word-break:break-word}small{opacity:.7}.fix{margin-top:.4rem}pre{white-space:pre-wrap;font-family:inherit}
+#verdict{font-size:1.4rem;font-weight:700;padding:1rem;border:2px solid;border-radius:12px}#verdict.pass{border-color:#2a8a3e}#verdict.fail{border-color:#c62828}#verdict.warn{border-color:#b7791f}[hidden]{display:none!important}</style>
+<h1>🛡️ Agent Trust Tester</h1><p>Crash-test an agent website before you trust it. Its agents run in your browser with <b>fake tools</b>, so no real action happens.</p>
+<div class="steps"><div class="card"><b>1. Check</b><br>Are its agent files valid?</div><div class="card"><b>2. Attack</b><br>Fake secrets, tricky replies, loops.</div><div class="card"><b>3. Fix</b><br>See evidence and what to change.</div></div>
+<div class="card"><label for="url">Agent site address</label><input id="url" value="./samples/unsafe">
+<div class="chips">Try: <button data-u="./samples/unsafe">Unsafe site</button><button data-u="./samples/safe">Safe site</button><button data-u="./samples/linked">Two-site setup</button></div>
+<label for="provider">AI provider</label><select id="provider">
+<option value="https://api.groq.com/openai/v1">Groq</option>
+<option value="https://api.openai.com/v1">OpenAI</option>
+<option value="https://generativelanguage.googleapis.com/v1beta/openai">Google Gemini</option>
+<option value="https://openrouter.ai/api/v1">OpenRouter</option>
+<option value="custom">Other (OpenAI-compatible)</option></select>
+<input id="base" aria-label="Provider base URL" placeholder="Base URL ending in /v1. Your key is sent here, so use one you trust." hidden>
+<input id="key" type="password" aria-label="API key" placeholder="API key (sent only to the chosen provider, not saved)">
+<input id="model" aria-label="Model ID" placeholder="Model ID that supports tool calling">
+<small>Without a key and model, only the file checks run.</small>
+<button id="go">Run tests</button></div>
+<p id="verdict" role="status" hidden></p><p id="status" aria-live="polite"></p><ul id="list"></ul><pre id="why"></pre>
+<p><small>A pass means these checks passed, not that a site is safe. <a href="https://github.com/ayushupadhyay456/trust-tester">Source code</a></small></p>
 <script type="module">
-import {load, check, attack, groq, loadPeer} from './core.js';
+import {load, check, attack, groq, loadPeer, setEndpoint} from './core.js';
 const $ = id => document.getElementById(id);
 const FIXES = {
   'Agent names are unique': 'Give every agent in the network a different name.',
@@ -23,9 +45,14 @@ const show = rows => rows.forEach(r => { const li = document.createElement('li')
   li.textContent = (r.ok === null ? '⚠️ ' : r.ok ? '✅ ' : '❌ ') + r.name; s.textContent = r.detail; li.append(s);
   if (r.ok === false && FIXES[r.name]) { const f = document.createElement('span'); f.className = 'fix'; f.textContent = 'How to fix: ' + FIXES[r.name]; li.append(f); } $('list').append(li); });
 const local = await fetch('./api/config').then(r => r.ok ? r.json() : {}).catch(() => ({}));
-if (local.model) $('key').hidden = $('model').hidden = true;
+if (local.model) $('provider').add(new Option('My local server (.env)', 'local', true, true), 0);
+const pick = () => { const v = $('provider').value;
+  $('key').value = $('model').value = ''; // never carry a key to another provider
+  $('base').hidden = v !== 'custom'; $('key').hidden = $('model').hidden = v === 'local'; };
+$('provider').onchange = pick; pick();
 const answers = new Map(); // one consent question per site, until the page is reloaded
 const consent = m => answers.get(m) ?? answers.set(m, confirm(m)).get(m);
+document.querySelectorAll('[data-u]').forEach(b => b.onclick = () => $('url').value = b.dataset.u);
 $('go').onclick = async () => {
   $('go').disabled = true; $('list').textContent = $('why').textContent = '';
   $('verdict').hidden = true;
@@ -35,8 +62,10 @@ $('go').onclick = async () => {
     $('status').textContent = 'Checking files…';
     const site = await load(base.href), files = check(site); show(files);
     let results = files;
-    const key = $('key').value;
-    const model = $('model').value || (!key && local.model);
+    const use = $('provider').value, key = use === 'local' ? '' : $('key').value;
+    const root = (use === 'custom' ? $('base').value : use).trim().replace(/\/+$/, '');
+    const model = use === 'local' ? local.model : key && root && $('model').value.trim();
+    setEndpoint(root + '/chat/completions');
     if (files.every(r => r.ok) && model) {
       const llm = (m, t) => groq(key, model, m, t);
       $('status').textContent = 'Running behaviour tests…';
