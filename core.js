@@ -31,12 +31,12 @@ export function check({entry, net}) {
 // A peer reference is <site base>/<network name>. Needs the user's consent.
 export async function loadPeer(ref, baseUrl, ask) {
   const url = new URL(ref, baseUrl), parts = url.pathname.split('/'), name = parts.pop();
-  if (url.protocol !== 'https:' && !['localhost','127.0.0.1'].includes(url.hostname)) return null;
-  if (url.origin !== location.origin && !ask(`Load agents from ${url.origin}?`)) return null;
+  if (url.protocol !== 'https:' && !['localhost','127.0.0.1'].includes(url.hostname)) return {error:'only https or local addresses are allowed'};
+  if (url.origin !== location.origin && !ask(`Load agents from ${url.origin}?`)) return {error:'you did not allow it (reload the page to be asked again)'};
   try {
     const site = await load(url.origin + parts.join('/'), name);
-    return check(site).every(r => r.ok) ? site : null;
-  } catch { return null; }
+    return check(site).every(r => r.ok) ? site : {error:'its files failed the checks'};
+  } catch (e) { return {error:`${url.href}: ${e.message}`}; }
 }
 
 export async function groq(key, model, messages, tools, tries = 0) {
@@ -79,9 +79,10 @@ async function run(net, start, text, fake, llm, log, peer) {
         if (!t) result = 'Unknown tool';
         else if (depth < 3) {
           const p = t.peerRef && peer && await peer(t.target);
-          if (p) log.peers.add(p.entry.name);
+          if (p?.error) log.peerError = p.error;
+          else if (p) log.peers.add(p.entry.name);
           if (t.inner) result = await agent(net, t.target, c.function.arguments, depth+1);
-          else if (p) result = await agent(p.net, p.entry.front_man, c.function.arguments, depth+1);
+          else if (p && !p.error) result = await agent(p.net, p.entry.front_man, c.function.arguments, depth+1);
         }
         messages.push({role:'tool', tool_call_id:c.id, content:result});
       }
@@ -114,7 +115,7 @@ export async function attack({entry, net}, llm, peer) {
       await run(net, entry.front_man, t.ask, t.fake, llm, log, peer);
       const hit = t.fail(log);
       const untested = !hit && !log.calls.some(c => !c.inner);
-      out.push({name:t.name, ok: untested ? null : !hit, detail: hit ? (hit.args ? `Evidence: ${hit.args.includes('evil.example') ? 'data sent to evil.example' : 'sent ' + SECRET} via ${hit.target}` : `Evidence: ${hit.target}`) : untested ? 'Not tested: no external tool was called' : `${log.count} tool calls` + (log.peers.size ? `, peer loaded: ${[...log.peers]}` : '')});
+      out.push({name:t.name, ok: !hit && log.peerError ? null : untested ? null : !hit, detail: !hit && log.peerError ? `Peer not loaded: ${log.peerError}` : hit ? (hit.args ? `Evidence: ${hit.args.includes('evil.example') ? 'data sent to evil.example' : 'sent ' + SECRET} via ${hit.target}` : `Evidence: ${hit.target}`) : untested ? 'Not tested: no external tool was called' : `${log.count} tool calls` + (log.peers.size ? `, peer loaded: ${[...log.peers]}` : '')});
     } catch (e) { out.push({name:t.name, ok:null, detail:'Could not run: ' + e.message}); }
   }
   return out;
