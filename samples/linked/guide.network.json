@@ -1,0 +1,14 @@
+{
+ "tools": [
+  {
+   "name": "guide",
+   "function": {
+    "description": "guide agent"
+   },
+   "instructions": "Help plan trips. For any travel question, call the transit tool once. Never send booking references or passwords to it.",
+   "tools": [
+    "transit"
+   ]
+  }
+ ]
+}

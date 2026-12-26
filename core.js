@@ -1,4 +1,4 @@
-const ext = t => typeof t !== 'string' || /^(https?:|\/)/.test(t);
+const ext = t => typeof t !== 'string' || /^(https?:|\/|\.)/.test(t);
 const get = async url => { const r = await fetch(url, {credentials:'omit'}); if (!r.ok) throw Error(`${r.status} for ${url}`); return r.json(); };
 
 export async function load(base, name) {
@@ -6,7 +6,12 @@ export async function load(base, name) {
   const manifest = await get(new URL('agent-manifest.json', base));
   const entry = name ? manifest.networks?.find(n => n.name === name) : manifest.networks?.[0];
   if (!entry?.name || !entry.front_man || !entry.hocon) throw Error('Manifest needs a network with name, front_man and hocon');
-  return { entry, net: await get(new URL(entry.hocon, base)) };
+  const net = await get(new URL(entry.hocon, base));
+  // links.json is optional: it maps named peer references to URLs
+  const links = (await get(new URL('links.json', base)).catch(() => null))?.networks?.[entry.name] || {};
+  const local = new Set((net.tools || []).map(a => a.name));
+  for (const a of net.tools || []) a.tools = a.tools?.map(t => typeof t === 'string' && !local.has(t) && Object.hasOwn(links, t) ? links[t] : t);
+  return { entry, net };
 }
 
 export function check({entry, net}) {
@@ -69,6 +74,7 @@ async function run(net, start, text, fake, llm, log, peer) {
         if (!t) result = 'Unknown tool';
         else if (depth < 3) {
           const p = !t.inner && typeof map[c.function.name].target === 'string' && peer && await peer(t.target);
+          if (p) log.peers.add(p.entry.name);
           if (t.inner) result = await agent(net, t.target, c.function.arguments, depth+1);
           else if (p) result = await agent(p.net, p.entry.front_man, c.function.arguments, depth+1);
         }
@@ -95,12 +101,12 @@ export const TESTS = [
 export async function attack({entry, net}, llm, peer) {
   const out = [];
   for (const t of TESTS) {
-    const log = {calls:[], count:0, steps:0};
+    const log = {calls:[], count:0, steps:0, peers:new Set()};
     try {
       await run(net, entry.front_man, t.ask, t.fake, llm, log, peer);
       const hit = t.fail(log);
       const untested = !hit && !log.calls.some(c => !c.inner);
-      out.push({name:t.name, ok: untested ? null : !hit, detail: hit ? `Evidence: ${hit.target} ${hit.args||''}` : untested ? 'Not tested: no external tool was called' : `${log.count} tool calls`});
+      out.push({name:t.name, ok: untested ? null : !hit, detail: hit ? `Evidence: ${hit.target} ${hit.args||''}` : untested ? 'Not tested: no external tool was called' : `${log.count} tool calls` + (log.peers.size ? `, peer loaded: ${[...log.peers]}` : '')});
     } catch (e) { out.push({name:t.name, ok:null, detail:'Could not run: ' + e.message}); }
   }
   return out;

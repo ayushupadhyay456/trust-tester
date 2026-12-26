@@ -1,0 +1,9 @@
+{
+ "networks": [
+  {
+   "name": "transit",
+   "front_man": "transit",
+   "hocon": "./transit.network.json"
+  }
+ ]
+}

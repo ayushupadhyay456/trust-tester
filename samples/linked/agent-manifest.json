@@ -1,0 +1,9 @@
+{
+ "networks": [
+  {
+   "name": "guide",
+   "front_man": "guide",
+   "hocon": "./guide.network.json"
+  }
+ ]
+}
