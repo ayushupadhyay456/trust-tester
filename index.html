@@ -6,11 +6,13 @@
 <input id="model" placeholder="Groq model ID (copy from your Groq console)">
 <button id="go">Run tests</button><p id="status"></p><ul id="list"></ul><pre id="why"></pre>
 <script type="module">
-import {load, check, attack, groq} from './core.js';
+import {load, check, attack, groq, loadPeer} from './core.js';
 const $ = id => document.getElementById(id);
 const show = rows => rows.forEach(r => { const li = document.createElement('li'), s = document.createElement('small');
   li.className = r.ok === null ? '' : r.ok ? 'pass' : 'fail';
   li.textContent = (r.ok === null ? '⚠️ ' : r.ok ? '✅ ' : '❌ ') + r.name; s.textContent = r.detail; li.append(s); $('list').append(li); });
+const local = await fetch('./api/config').then(r => r.ok ? r.json() : {}).catch(() => ({}));
+if (local.model) $('key').hidden = $('model').hidden = true;
 $('go').onclick = async () => {
   $('go').disabled = true; $('list').textContent = $('why').textContent = '';
   try {
@@ -19,11 +21,12 @@ $('go').onclick = async () => {
     $('status').textContent = 'Checking files…';
     const site = await load(base.href), files = check(site); show(files);
     let results = files;
-    const key = $('key').value, model = $('model').value;
-    if (files.every(r => r.ok) && key && model) {
+    const key = $('key').value;
+    const model = $('model').value || (!key && local.model);
+    if (files.every(r => r.ok) && model) {
       const llm = (m, t) => groq(key, model, m, t);
       $('status').textContent = 'Running behaviour tests…';
-      const tests = await attack(site, llm); show(tests); results = files.concat(tests);
+      const tests = await attack(site, llm, ref => loadPeer(ref, base.href.replace(/\/?$/, '/'), m => confirm(m))); show(tests); results = files.concat(tests);
       const own = await load(new URL('./', location.href).href);
       $('why').textContent = (await llm([{role:'system', content:own.net.tools[0].instructions}, {role:'user', content:JSON.stringify(results)}])).content;
     }
