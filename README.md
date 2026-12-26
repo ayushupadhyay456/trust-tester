@@ -1,5 +1,5 @@
 # Agent Trust Tester
-Crash-test an agent website before you trust it.
+Test how a website’s agents behave before you trust them.
 
 **Live:** https://ayushupadhyay456.github.io/trust-tester/
 

@@ -66,7 +66,7 @@ async function run(net, start, text, fake, llm, log, peer) {
       map[id] = {inner, peerRef: !inner && typeof t === 'string', target: inner ? t : (t.url || t)};
       return {type:'function', function:{name:id,
         description: inner ? by[t]?.function?.description || t : `External service ${map[id].target}`,
-        parameters:{type:'object', properties:{request:{type:'string'}}, required:['request']}}};
+        parameters:{type:'object', properties:{request:{type:'string'}}}}};
     });
     const messages = [{role:'system', content:a.instructions || a.function.description}, {role:'user', content:input}];
     while (true) {
