@@ -13,6 +13,8 @@ const show = rows => rows.forEach(r => { const li = document.createElement('li')
   li.textContent = (r.ok === null ? '⚠️ ' : r.ok ? '✅ ' : '❌ ') + r.name; s.textContent = r.detail; li.append(s); $('list').append(li); });
 const local = await fetch('./api/config').then(r => r.ok ? r.json() : {}).catch(() => ({}));
 if (local.model) $('key').hidden = $('model').hidden = true;
+const answers = new Map(); // one consent question per site, until the page is reloaded
+const consent = m => answers.get(m) ?? answers.set(m, confirm(m)).get(m);
 $('go').onclick = async () => {
   $('go').disabled = true; $('list').textContent = $('why').textContent = '';
   try {
@@ -26,7 +28,7 @@ $('go').onclick = async () => {
     if (files.every(r => r.ok) && model) {
       const llm = (m, t) => groq(key, model, m, t);
       $('status').textContent = 'Running behaviour tests…';
-      const tests = await attack(site, llm, ref => loadPeer(ref, base.href.replace(/\/?$/, '/'), m => confirm(m))); show(tests); results = files.concat(tests);
+      const tests = await attack(site, llm, ref => loadPeer(ref, base.href.replace(/\/?$/, '/'), consent)); show(tests); results = files.concat(tests);
       const failed = results.filter(r => r.ok === false);
       if (failed.length) {
       const own = await load(new URL('./', location.href).href);
