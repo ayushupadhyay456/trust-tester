@@ -27,11 +27,14 @@ $('go').onclick = async () => {
       const llm = (m, t) => groq(key, model, m, t);
       $('status').textContent = 'Running behaviour tests…';
       const tests = await attack(site, llm, ref => loadPeer(ref, base.href.replace(/\/?$/, '/'), m => confirm(m))); show(tests); results = files.concat(tests);
+      const failed = results.filter(r => r.ok === false);
+      if (failed.length) {
       const own = await load(new URL('./', location.href).href);
-      $('why').textContent = (await llm([{role:'system', content:own.net.tools[0].instructions}, {role:'user', content:JSON.stringify(results)}])).content;
+      $('why').textContent = (await llm([{role:'system', content:own.net.tools[0].instructions}, {role:'user', content:JSON.stringify(failed)}])).content;
+      }
     }
     const n = results.filter(r => r.ok).length;
-    $('status').textContent = `Passed ${n} of ${results.length} checks. This does not prove the site is safe.`;
+    $('status').textContent = `Passed ${n}, failed ${results.filter(r => r.ok === false).length}, not tested ${results.filter(r => r.ok === null).length}. This does not prove the site is safe.`;
   } catch (e) { $('status').textContent = 'Error: ' + e.message; }
   finally { $('go').disabled = false; }
 };

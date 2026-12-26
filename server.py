@@ -18,6 +18,10 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def end_headers(self):
+        self.send_header('Cache-Control', 'no-store')
+        super().end_headers()
+
     def send_head(self):  # serve only public files, never .env or .git
         path = unquote(urlsplit(self.path).path)
         hidden = any(p.startswith('.') for p in path.split('/'))
