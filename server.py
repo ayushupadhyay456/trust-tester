@@ -8,7 +8,9 @@ if os.path.exists('.env'):
         k, sep, v = line.strip().partition('=')
         if sep and not k.startswith('#'):
             os.environ[k.strip()] = v.strip().strip('"\'')
+
 KEY, MODEL = os.getenv('GROQ_API_KEY'), os.getenv('GROQ_MODEL')
+
 HOSTS = ('localhost:8000', '127.0.0.1:8000')
 
 class Handler(SimpleHTTPRequestHandler):
