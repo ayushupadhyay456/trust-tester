@@ -1,0 +1,8 @@
+{
+ "version": 1,
+ "networks": {
+  "guide": {
+   "transit": "http://127.0.0.1:8000/samples/peer/transit"
+  }
+ }
+}
